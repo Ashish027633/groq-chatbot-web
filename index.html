@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Chatbot with Memory ⚡</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f0f;
+      color: #f0f0f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 750px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 12px 0 4px;
+    }
+    .header h1 { font-size: 22px; font-weight: 700; color: #fff; }
+    .header p  { font-size: 13px; color: #888; margin-top: 4px; }
+
+    /* Model selector */
+    .model-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 8px 14px;
+    }
+    .model-bar label { font-size: 13px; color: #888; white-space: nowrap; }
+    .model-bar select {
+      flex: 1;
+      background: #2a2a2a;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 8px;
+    }
+    .stat {
+      flex: 1;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      padding: 6px 10px;
+      text-align: center;
+    }
+    .stat .val  { font-size: 18px; font-weight: 700; color: #a78bfa; }
+    .stat .lbl  { font-size: 11px; color: #666; margin-top: 2px; }
+
+    /* Chat box */
+    #chat-box {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 14px;
+    }
+    #chat-box::-webkit-scrollbar { width: 4px; }
+    #chat-box::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+
+    .msg {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #7c3aed;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: #1e1e1e;
+      color: #e5e5e5;
+      border: 1px solid #2a2a2a;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.info {
+      align-self: center;
+      background: transparent;
+      color: #555;
+      font-size: 12px;
+      border: none;
+    }
+    .msg.typing {
+      align-self: flex-start;
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-bottom-left-radius: 4px;
+      color: #666;
+      font-size: 14px;
+      letter-spacing: 4px;
+    }
+
+    /* Input row */
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    textarea {
+      flex: 1;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      color: #fff;
+      padding: 10px 14px;
+      font-size: 14px;
+      resize: none;
+      min-height: 44px;
+      max-height: 100px;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: #7c3aed; }
+    textarea::placeholder { color: #555; }
+
+    button#send {
+      background: #7c3aed;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 20px;
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button#send:hover { background: #6d28d9; }
+    button#send:disabled { background: #333; cursor: not-allowed; }
+
+    button#clear {
+      background: #1a1a1a;
+      color: #888;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button#clear:hover { background: #2a0a0a; color: #f87171; border-color: #f87171; }
+
+    .footer { text-align:center; font-size:11px; color:#444; padding-bottom:4px; }
+    .footer a { color:#7c3aed; text-decoration:none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>⚡ AI Chatbot with Memory</h1>
+    <p>Powered by Groq — remembers your full conversation</p>
+  </div>
+
+  <div class="model-bar">
+    <label>🤖 Model:</label>
+    <select id="model">
+      <option value="llama-3.3-70b-versatile">LLaMA 3.3 70B — Best Quality</option>
+      <option value="llama-3.1-8b-instant">LLaMA 3.1 8B — Ultra Fast</option>
+      <option value="gemma2-9b-it">Gemma 2 9B — Google</option>
+      <option value="mixtral-8x7b-32768">Mixtral 8x7B — Long Memory</option>
+    </select>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="val" id="s-msgs">0</div><div class="lbl">Messages</div></div>
+    <div class="stat"><div class="val" id="s-mem">0</div><div class="lbl">Memory items</div></div>
+  </div>
+
+  <div id="chat-box">
+    <div class="msg info">Conversation started — bot remembers everything you say</div>
+    <div class="msg bot">Hi! I'm a memory-powered AI chatbot. Ask me anything — I'll remember our full conversation! 🧠</div>
+  </div>
+
+  <div class="input-row">
+    <textarea id="input" placeholder="Type a message... (Enter to send)" rows="1"></textarea>
+    <button id="clear" title="Clear memory">🗑️</button>
+    <button id="send">➤</button>
+  </div>
+
+  <div class="footer">
+    Built with <a href="https://groq.com" target="_blank">Groq API</a> &nbsp;•&nbsp;
+    Project 1: AI Chatbot with Memory
+  </div>
+
+</div>
+
+<script>
+  let chatHistory = [];
+
+  const chatBox = document.getElementById('chat-box');
+  const input   = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+  const clearBtn= document.getElementById('clear');
+
+  function addMsg(role, text, cls) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + (cls || role);
+    d.textContent = text;
+    chatBox.appendChild(d);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return d;
+  }
+
+  function updateStats() {
+    document.getElementById('s-msgs').textContent =
+      chatHistory.filter(m => m.role === 'user').length;
+    document.getElementById('s-mem').textContent = chatHistory.length;
+  }
+
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text || sendBtn.disabled) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    addMsg('user', text);
+    chatHistory.push({ role: 'user', content: text });
+    updateStats();
+
+    const typing = addMsg('', '• • •', 'typing');
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: chatHistory,
+          model: document.getElementById('model').value
+        })
+      });
+
+      const data = await res.json();
+      typing.remove();
+
+      if (data.reply) {
+        addMsg('bot', data.reply);
+        chatHistory.push({ role: 'assistant', content: data.reply });
+      } else {
+        addMsg('bot', '❌ Error: ' + (data.error || 'Something went wrong'));
+      }
+    } catch (e) {
+      typing.remove();
+      addMsg('bot', '❌ Network error. Please try again.');
+    }
+
+    updateStats();
+    sendBtn.disabled = false;
+    input.focus();
+  }
+
+  clearBtn.addEventListener('click', () => {
+    chatHistory = [];
+    chatBox.innerHTML = '';
+    addMsg('', 'Memory cleared — fresh conversation started!', 'info');
+    updateStats();
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 100) + 'px';
+  });
+</script>
+</body>
+</html>
